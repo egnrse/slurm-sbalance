@@ -1,1 +1,54 @@
-SACCT_BEGIN_DATE = '10/15/19'
+# config.py
+
+import yaml
+
+from dataclasses import dataclass, fields
+from pathlib import Path
+from yaml.scanner import ScannerError
+
+class ConfigError(Exception):
+    pass
+
+@dataclass(frozen=True)
+class Config:
+    begin_date: str # since when to count used time (fromat: MM/DD/YY)
+
+# default values
+DEFAULT_CONFIG = Config(
+    begin_date="12/31/19",
+)
+
+def load(path: str or None) -> Config:
+    if not path:
+        path = "/etc/sbalance/config.yaml"
+    p = Path(path)
+
+    data = {}
+    try:
+        if p.exists():
+            with p.open("r", encoding="utf-8") as f:
+                data = yaml.safe_load(f) or {}
+    except ScannerError as e:
+        if hasattr(e, 'problem_mark'):
+            if e.context != None:
+                text = str(e.problem_mark) + '\n  ' + str(e.problem) + ' ' + str(e.context)
+            else:
+                text = str(e.problem_mark) + '\n  ' + str(e.problem)
+        else:
+            text = str(e)
+        raise ConfigError(
+            f"invalid yaml config: '{path}'\n" + text
+        )
+
+    # test config
+    valid_keys = {f.name for f in fields(Config)}
+    unknown_keys = set(data.keys()) - valid_keys
+    if unknown_keys:
+        raise ConfigError(
+            f"invalid config keys in '{path}':\n"
+            f"  {', '.join(unknown_keys)}\n"
+            f"allowed keys: {', '.join(valid_keys)}"
+        )
+
+    cfg = {**DEFAULT_CONFIG.__dict__, **data}
+    return Config(**cfg)

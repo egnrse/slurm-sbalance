@@ -1,0 +1,4 @@
+# example config for sbalance
+# expected in '/etc/sbalance/config.yaml'
+
+begin_date: "12/31/25"  # (format: MM/DD/YY)
