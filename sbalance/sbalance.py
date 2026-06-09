@@ -1,7 +1,6 @@
 #!/usr/bin/env python
-# Copyright (c) 2019 Putt Sakdhnagool <putt.sakdhnagool@nectec.or.th>,
-#
 # sbalance: query remaining slurm billing balance
+
 from __future__ import print_function
 
 import getpass
@@ -13,11 +12,14 @@ import json
 import sys
 
 from io import StringIO
+from importlib.metadata import version
 
 import numpy as np
 import pandas as pd
 
-from .config import __version__, __author__, __license__, SACCT_BEGIN_DATE
+from .config import SACCT_BEGIN_DATE
+
+__version__ = version("slurm-sbalance")
 
 Verbosity = type('Verbosity', (), {'INFO':1, 'WARNING':2, 'DEBUG':5})
 
