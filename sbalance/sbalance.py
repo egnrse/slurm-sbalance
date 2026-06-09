@@ -47,6 +47,10 @@ def parse_args():
     parser.add_argument(
         '-d','--detail', action='store_true', help="display SU usage per users")
     parser.add_argument(
+        '-u', '--user', action='store', help="show specific user")
+    parser.add_argument(
+        '-a', '--all', action='store_true', help="show all users/accounts")
+    parser.add_argument(
         '-S', '--start', action='store', help="starting date")
     parser.add_argument(
         '-o', '--output', action='store', help="output file")
@@ -109,7 +113,15 @@ def main():
         su_units = 'SU'
         su_factor = 1
 
-    user = getpass.getuser()
+    if args.user:
+        user = args.user
+    else:
+        user = getpass.getuser()
+    __verbose_print("user: "+user, level=Verbosity.DEBUG)
+
+    show_user_only = False
+    if (conf.qos_assign == "User" or args.user) and not args.all:
+        show_user_only = True
  
     # fetch a list of all qos
     qos_cmd = [SACCTMGR_COMMAND,'show', 'qos','-P',
@@ -130,7 +142,7 @@ def main():
                    'show', 'assoc','-P',
                    'format=' + ','.join(SACCTMGR_ASSOC_FIELDS)
     ]
-    if conf.qos_assign == "User":
+    if show_user_only:
         assoc_cmd.append('Users='+user)
     assoc_output_raw = subprocess.check_output(assoc_cmd).decode('utf-8')
     assoc = pd.read_csv(StringIO(assoc_output_raw), sep='|')
@@ -146,7 +158,7 @@ def main():
     ]
     usage_cmd.append('-q')
     usage_cmd.append(','.join(valid_qos))
-    if conf.qos_assign == "User":
+    if show_user_only:
         assoc_cmd.append('--users')
         assoc_cmd.append(user)
     usage_output_raw = subprocess.check_output(usage_cmd).decode('utf-8')
