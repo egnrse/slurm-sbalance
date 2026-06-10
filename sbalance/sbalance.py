@@ -153,7 +153,7 @@ def main():
     usage = pd.read_csv(StringIO(usage_output_raw), sep='|', dtype={'JobID':str, 'User': str, conf.qos_assign: str, 'QOS': str, 'State': str, 'AllocTRES': str, 'ElapsedRaw': int, 'Partition': str})
     # if there is no usage data, add a dataframe record for each account with 0 usage
     if usage.empty:
-        usage = usage.append({'ElapsedRaw': 0, 'User': user}, ignore_index=True)               
+        pd.concat([usage, pd.DataFrame([{'ElapsedRaw': 0, 'User': user}])], ignore_index=True)
     __verbose_print("usage:", level=Verbosity.DEBUG)
     #__verbose_print(usage_output_raw, level=Verbosity.DEBUG)
     __verbose_print(usage, level=Verbosity.DEBUG)
@@ -200,6 +200,7 @@ def main():
     pd.options.display.float_format = '{:.2f}'.format
     
     if args.detail:
+        result['Allocation'] = pd.to_numeric(result['Allocation'], errors='coerce') # temp fix for stronger pandas typing
         result['Used(%)'] = result.apply(lambda r: float(r['Used'])/r['Allocation']*100  if not type(r['Allocation']) is str else '' ,axis=1)
         table = pd.pivot_table(result, values=['Used({})'.format(su_units), 'Used(%)'], index=['Account', 'User'])
 

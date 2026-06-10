@@ -14,7 +14,7 @@ authors = [
 requires-python = ">=2.7"
 dependencies = [
 	"numpy>=1.16",
-	"pandas>=0.24",
+	"pandas>=1.0",
 	"pyyaml",
 ]
 
