@@ -130,6 +130,8 @@ def main():
                    'show', 'assoc','-P',
                    'format=' + ','.join(SACCTMGR_ASSOC_FIELDS)
     ]
+    if conf.qos_assign == "User":
+        assoc_cmd.append('Users='+user)
     assoc_output_raw = subprocess.check_output(assoc_cmd).decode('utf-8')
     assoc = pd.read_csv(StringIO(assoc_output_raw), sep='|')
     valid_qos = assoc.loc[assoc['User'].notnull(), 'QOS'].dropna().str.split(',').explode().str.strip().unique()
@@ -144,8 +146,11 @@ def main():
     ]
     usage_cmd.append('-q')
     usage_cmd.append(','.join(valid_qos))
+    if conf.qos_assign == "User":
+        assoc_cmd.append('--users')
+        assoc_cmd.append(user)
     usage_output_raw = subprocess.check_output(usage_cmd).decode('utf-8')
-    usage = pd.read_csv(StringIO(usage_output_raw), sep='|', dtype={'JobID':str, 'User': str, 'Account': str, 'QOS': str, 'State': str, 'AllocTRES': str, 'ElapsedRaw': int, 'Partition': str})
+    usage = pd.read_csv(StringIO(usage_output_raw), sep='|', dtype={'JobID':str, 'User': str, conf.qos_assign: str, 'QOS': str, 'State': str, 'AllocTRES': str, 'ElapsedRaw': int, 'Partition': str})
     # if there is no usage data, add a dataframe record for each account with 0 usage
     if usage.empty:
         usage = usage.append({'ElapsedRaw': 0, 'User': user}, ignore_index=True)               
@@ -160,16 +165,16 @@ def main():
     usage['Billing'] = usage.apply(lambda r: r['AllocTRES'].get(u'billing', 0) * r['ElapsedRaw'] if not pd.isnull(r['AllocTRES']) else 0, axis=1)
 
     # sum by account (and user)
-    account_usage = usage.groupby(['Account'], as_index=False).agg({'Billing':'sum'})
+    account_usage = usage.groupby([conf.qos_assign], as_index=False).agg({'Billing':'sum'})
     if args.detail:
         account_usage = usage.groupby(['Account', 'User'], as_index=False).agg({'Billing':'sum'})
     __verbose_print("grouped usage:", level=Verbosity.DEBUG)
     __verbose_print(account_usage, level=Verbosity.DEBUG)
         
-    qos = qos.rename(columns={'Name': 'Account'})
+    qos = qos.rename(columns={'Name': conf.qos_assign})
 
     # merge qos and usage
-    result = pd.merge(qos, account_usage, on='Account', how='outer', sort=True)
+    result = pd.merge(qos, account_usage, on=conf.qos_assign, how='outer', sort=True)
     result = result.drop(columns=['GrpTRESMins', 'Flags'])
     result = result.rename(columns={'Billing': 'Used', 'Descr': 'Description'})
     if args.detail:
@@ -188,7 +193,7 @@ def main():
     __verbose_print(result, level=Verbosity.DEBUG)
 
     # filter results
-    result = result.loc[result['Account'].isin(valid_qos)]
+    result = result.loc[result[conf.qos_assign].isin(valid_qos)]
 
     # show results
     pd.set_option('display.max_rows', None)
@@ -222,7 +227,7 @@ def main():
                 print(table.to_json(orient='table'))
     else:
         if args.format == 'table':
-            lines = result.to_string(index=False, columns=['Account', 'Description', 'Allocation({})'.format(su_units), 'Remaining({})'.format(su_units), 'Remaining(%)', 'Used({})'.format(su_units)], col_space=12).split('\n')
+            lines = result.to_string(index=False, columns=[conf.qos_assign, 'Description', 'Allocation({})'.format(su_units), 'Remaining({})'.format(su_units), 'Remaining(%)', 'Used({})'.format(su_units)], col_space=12).split('\n')
             lines.insert(1, '-'*len(lines[0]))
             if args.output:
                 with open(args.output, 'w') as f:

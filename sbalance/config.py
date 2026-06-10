@@ -11,11 +11,13 @@ class ConfigError(Exception):
 
 @dataclass(frozen=True)
 class Config:
-    begin_date: str # since when to count used time (fromat: MM/DD/YY)
+    begin_date: str # since when to count used time (format: MM/DD/YY)
+    qos_assign: str # what qos are assigned to (supported: 'Account'/'User')
 
 # default values
 DEFAULT_CONFIG = Config(
     begin_date="12/31/19",
+    qos_assign="Account",
 )
 
 def load(path: str or None) -> Config:
