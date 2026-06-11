@@ -159,13 +159,13 @@ def main():
     usage_cmd.append('-q')
     usage_cmd.append(','.join(valid_qos))
     if show_user_only:
-        assoc_cmd.append('--users')
-        assoc_cmd.append(user)
+        usage_cmd.append('--user')
+        usage_cmd.append(user)
     usage_output_raw = subprocess.check_output(usage_cmd).decode('utf-8')
     usage = pd.read_csv(StringIO(usage_output_raw), sep='|', dtype={'JobID':str, 'User': str, conf.qos_assign: str, 'QOS': str, 'State': str, 'AllocTRES': str, 'ElapsedRaw': int, 'Partition': str})
     # if there is no usage data, add a dataframe record for each account with 0 usage
     if usage.empty:
-        pd.concat([usage, pd.DataFrame([{'ElapsedRaw': 0, 'User': user}])], ignore_index=True)
+        usage = pd.concat([usage, pd.DataFrame([{'ElapsedRaw': 0, 'User': user}])], ignore_index=True)
     __verbose_print("usage:", level=Verbosity.DEBUG)
     #__verbose_print(usage_output_raw, level=Verbosity.DEBUG)
     __verbose_print(usage, level=Verbosity.DEBUG)
