@@ -1,0 +1,5 @@
+# example config for sbalance
+# expected in '/etc/sbalance/config.yaml'
+
+begin_date: "12/31/25"  # since when to count used time (format: MM/DD/YY)
+qos_assign: "Account"   # what qos are assigned to (supported: Account/User)

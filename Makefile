@@ -1,8 +1,8 @@
 .DEFAULT: build
 
 .PHONY: build
-build: setup.py sbalance/sbalance.py
-	python setup.py sdist bdist_wheel
+build: pyproject.toml sbalance/sbalance.py
+	python -m build
 
 .PHONY: dist
 dist: 
@@ -14,6 +14,6 @@ test-dist:
 
 .PHONY: clean
 clean:
-	rm -r dist
-	rm -r build
-	rm -r *.egg-info
+	rm -rf dist
+	rm -rf build
+	rm -rf *.egg-info
