@@ -194,6 +194,17 @@ def main():
     __verbose_print("result:", level=Verbosity.DEBUG)
     __verbose_print(result, level=Verbosity.DEBUG)
 
+    # filter results
+    filtered = result.loc[result[conf.qos_assign].isin(valid_qos)]
+    if conf.qos_assign == "User" and "User" in result.columns:
+        # show user usage even if qos does not exist
+        filtered_user = result.loc[result["User"] == user]
+        result = pd.concat([filtered, filtered_user]).drop_duplicates()
+    else:
+        result = filtered
+    __verbose_print("result (filtered):", level=Verbosity.DEBUG)
+    __verbose_print(result, level=Verbosity.DEBUG)
+
     # calculate SU fields (round up)
     result['Used'.format(su_units)] = result['Used'].apply(lambda x: 0 if pd.isnull(x) else int(math.ceil(x)))
     result['Used({})'.format(su_units)] = result['Used'].apply(lambda x: 0 if pd.isnull(x) else int(math.ceil(x)) * su_factor)
@@ -203,9 +214,6 @@ def main():
     result['Remaining(%)'] = result.apply(lambda r: float(r['Remaining'])/r['Allocation']*100.0 if not type(r['Allocation']) is str else '' ,axis=1)
     __verbose_print("result (calc SU):", level=Verbosity.DEBUG)
     __verbose_print(result, level=Verbosity.DEBUG)
-
-    # filter results
-    result = result.loc[result[conf.qos_assign].isin(valid_qos)]
 
     # show results
     pd.set_option('display.max_rows', None)
