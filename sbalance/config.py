@@ -6,6 +6,8 @@ from dataclasses import dataclass, fields
 from pathlib import Path
 from yaml.scanner import ScannerError
 
+from typing import Any, Dict, Optional
+
 class ConfigError(Exception):
     pass
 
@@ -20,12 +22,12 @@ DEFAULT_CONFIG = Config(
     qos_assign="Account",
 )
 
-def load(path: str or None) -> Config:
+def load(path: Optional[str]) -> Config:
     if not path:
         path = "/etc/sbalance/config.yaml"
     p = Path(path)
 
-    data = {}
+    data: Dict[str, Any] = {}
     try:
         if p.exists():
             with p.open("r", encoding="utf-8") as f:

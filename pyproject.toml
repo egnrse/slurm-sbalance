@@ -42,3 +42,16 @@ dev = [
 	"mypy","types-PyYAML","pandas-stubs",
 	"pytest","pytest-mypy",
 ]
+
+# type checking
+[tool.mypy]
+files = ["sbalance"]
+exclude = [
+	"build/",
+	"dist/",
+	".*/build/.*",
+	".*/dist/.*",
+]
+disallow_untyped_defs = true
+check_untyped_defs = true
+warn_return_any = true

@@ -1,8 +1,6 @@
 #!/usr/bin/env python
 # sbalance: query remaining slurm billing balance
 
-from __future__ import print_function
-
 import argparse, getpass, json, math, subprocess, sys
 
 from io import StringIO
@@ -13,20 +11,25 @@ import pandas as pd
 
 from . import config
 
-from typing import Iterable, List, Optional
+from enum import IntEnum
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 
 # CONSTANTS
 __version__ = version("slurm-sbalance")
 
-Verbosity = type('Verbosity', (), {'INFO':1,'DETAIL':2,'DETAIL2':3, 'VERBOSE':4,'DEBUG':5})
-DEBUG = False
+class Verbosity(IntEnum):
+    INFO = 1
+    DETAIL = 2
+    DETAIL2 = 3
+    VERBOSE = 4
+    DEBUG = 5
 
 SACCT_COMMAND = 'sacct'
 SACCTMGR_COMMAND = 'sacctmgr'
 SSHARE_COMMAND = 'sshare'
 
-SACCT_USAGE_SCHEMA = [
+SACCT_USAGE_SCHEMA: List[Tuple[str, Any]] = [
         ("JobID",      str),
         ("User",       str),
         ("Account",    str),
@@ -52,12 +55,15 @@ SACCTMGR_QOS_NODECAY_FLAG = 'NoDecay'
 
 SACCT_USAGE_FIELDS = [f for f, _ in SACCT_USAGE_SCHEMA]
 SACCTMGR_QOS_FIELDS = [f for f, _ in SACCTMGR_QOS_SCHEMA]
-SACCTMGR_ASSOC_FIELDS = (f for f,_ in SACCTMGR_ASSOC_SCHEMA)
+SACCTMGR_ASSOC_FIELDS = [f for f,_ in SACCTMGR_ASSOC_SCHEMA]
 SACCT_USAGE_DTYPES = {name: dtype for  name, dtype in SACCT_USAGE_SCHEMA}
 SACCTMGR_QOS_DTYPES = {name: dtype for name, dtype in SACCTMGR_QOS_SCHEMA}
 SACCTMGR_ASSOC_DTYPES = {name: dtype for name, dtype in SACCTMGR_ASSOC_SCHEMA}
 
-__verbose_print = None
+# silent verbose printing (used as a save default)
+def _quiet_print(*a: Any, level: Verbosity) -> None:
+    pass
+__verbose_print: Callable[..., None] = _quiet_print
 
 
 # FUNCTIONS
@@ -88,26 +94,23 @@ def parse_args() -> argparse.Namespace:
     
     parser.add_argument('-v', '--verbose', action='count', default=0, help="verbose mode (multiple -v's increase verbosity)")
 
-    version = "sbalance " + __version__ + " with " + slurm_version
+    version_string = "sbalance " + __version__ + " (with " + slurm_version.strip() + ")"
     parser.add_argument(
-        '-V', '--version', action='version', version=version)
+        '-V', '--version', action='version', version=version_string)
 
     return parser.parse_args()
 
 # verbose printing (logging)
-def setup_verbose_print(verbose: int) -> None:
+def setup_verbose_print(verbose: Verbosity) -> None:
     global __verbose_print
     if verbose:
-        def verbose_print(*a, level) -> None:
+        def verbose_print(msg: Any, level: Verbosity) -> None:
             if level <= verbose:
-            #if k.pop('level', 0) <= verbose:
-                pprint(*a)
-    else:
-        verbose_print = lambda *a, level: None
-    __verbose_print = verbose_print
+                pprint(msg)
+    __verbose_print = verbose_print if verbose else _quiet_print
 
 # subprocess helper (returns stdout)
-def run_cmd(cmd: Iterable[str]) -> str:
+def run_cmd(cmd: Sequence[str]) -> str:
     __verbose_print("running cmd: "+" ".join(cmd), level=Verbosity.VERBOSE)
     proc = subprocess.run(cmd, capture_output=True, text=True)
     if proc.stderr:
@@ -140,7 +143,7 @@ def fetch_slurm_qos() -> pd.DataFrame:
     return qos
 
 # collect qos which are assigned to a user
-def fetch_slurm_user_qos(cmd_args: Iterable[str]) -> pd.DataFrame:
+def fetch_slurm_user_qos(cmd_args: Sequence[str]) -> List[str]:
     assoc_cmd = [
             SACCTMGR_COMMAND,
             "show","assoc",
@@ -150,13 +153,13 @@ def fetch_slurm_user_qos(cmd_args: Iterable[str]) -> pd.DataFrame:
     assoc_cmd += cmd_args
     assoc_output_raw = run_cmd(assoc_cmd)
     assoc = pd.read_csv(StringIO(assoc_output_raw), sep="|", dtype=SACCTMGR_ASSOC_DTYPES)
-    user_qos = assoc.loc[assoc['User'].notnull(), 'QOS'].dropna().str.split(',').explode().str.strip().unique()
+    user_qos = assoc.loc[assoc['User'].notnull(), 'QOS'].dropna().str.split(',').explode().str.strip().unique().tolist()
     __verbose_print("user_qos: "+str(len(user_qos)), level=Verbosity.DETAIL2)
     __verbose_print(user_qos, level=Verbosity.DEBUG)
     return user_qos
 
 # query slurm usage
-def fetch_slurm_usage(start_date: str, cmd_args: Iterable[str]) -> pd.DataFrame:
+def fetch_slurm_usage(start_date: str, cmd_args: Sequence[str]) -> pd.DataFrame:
     usage_cmd = [SACCT_COMMAND,
                  '-aPX', '--noconvert',
                  '--format=' + ','.join(SACCT_USAGE_FIELDS),
@@ -250,8 +253,8 @@ def main() -> int:
 
     __verbose_print("user: "+current_user, level=Verbosity.DETAIL)
 
-    user_qos_args = []
-    usage_args = []
+    user_qos_args: List[str] = []
+    usage_args: List[str] = []
     if show_user_only:
         user_qos_args += ['Users='+current_user]
         usage_args += ['--user', current_user]
@@ -311,7 +314,7 @@ def main() -> int:
         su_units = 'SU'
         su_factor = 1
 
-    result['Used'.format(su_units)] = result['Used'].apply(lambda x: 0 if pd.isnull(x) else int(math.ceil(x)))
+    result['Used'] = result['Used'].apply(lambda x: 0 if pd.isnull(x) else int(math.ceil(x)))
     result['Used({})'.format(su_units)] = result['Used'].apply(lambda x: 0 if pd.isnull(x) else int(math.ceil(x)) * su_factor)
     result['Allocation({})'.format(su_units)] = result['Allocation'].apply(lambda x: 0 if pd.isnull(x) else x * su_factor)
     result['Remaining'] = result.apply(lambda r: (r['Allocation'] - r['Used']) if not type(r['Allocation']) is str else '' ,axis=1)
@@ -325,7 +328,6 @@ def main() -> int:
         columns = ["Account", "User", "Description", "Allocation({})".format(su_units), "Used({})".format(su_units)]
         result['Allocation'] = pd.to_numeric(result['Allocation'], errors='coerce') # temp fix for stronger pandas typing
         result['Used(%)'] = result.apply(lambda r: float(r['Used'])/r['Allocation']*100  if not type(r['Allocation']) is str else '' ,axis=1)
-        table = pd.pivot_table(result, values=['Used({})'.format(su_units), 'Used(%)'], index=['Account', 'User'])
     else:
         columns = [qos_assign, "Description", "Allocation({})".format(su_units), "Remaining({})".format(su_units), "Remaining(%)"]
 
