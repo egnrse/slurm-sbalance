@@ -11,9 +11,8 @@ authors = [
 	{ name = "Putt Sakdhnagool", email = "putt.sakdhnagool@nectec.or.th" },
 	{ name = "Elia Nitsche", email = "elia.nitsche@tuwien.ac.at" }
 ]
-requires-python = ">=2.7"
+requires-python = ">=3.5"
 dependencies = [
-	"numpy>=1.16",
 	"pandas>=1.0",
 	"pyyaml",
 ]
@@ -22,8 +21,6 @@ keywords = ["slurm"]
 classifiers = [
 	"Development Status :: 3 - Alpha",
 	"Intended Audience :: System Administrators",
-	"Programming Language :: Python :: 2",
-	"Programming Language :: Python :: 2.7",
 	"Programming Language :: Python :: 3",
 	"Programming Language :: Python :: 3.9",
 ]
@@ -42,4 +39,6 @@ sbalance = "sbalance:main"
 dev = [
 	"build",
 	"twine",
+	"mypy","types-PyYAML","pandas-stubs",
+	"pytest","pytest-mypy",
 ]

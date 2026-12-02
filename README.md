@@ -1,14 +1,14 @@
 # slurm-sbalance
-`sbalance` is a Slurm utility for checking account balance. The utility calculates the remaining *service units* or *SU* left in the account. 
+`sbalance` is a Slurm utility for checking account balance. The utility calculates the remaining *service units* or *SU* left in the account/user. 
 
-# Prerequisites
-*  Slurm with Accounting enabled 
+## Prerequisites
+*  Slurm with Accounting enabled (see [slurm docs](https://slurm.schedmd.com/accounting.html)
 
 Currently `sbalance` has been tested with: 
-* Python 2.7.5 and Python 3.6.6
-* Slurm 18.08.5
+* Python 3.13
+* Slurm 26.05
 
-# Usage
+## Usage
 ```
 usage: sbalance [-h] [-V] [-k] [-m] [-v]
 
@@ -23,12 +23,16 @@ optional arguments:
 
 ```
 
-# Setting up Slurm
-`sbalance` currently support following setup. 
-* Balance is limited per account
-* Account limit is set through QoS with `GrpTRESMins` and `NoDecay` flag.
+## Setting up Slurm
+`sbalance` currently support following setup:
+- balance is limited per account (default)
+- account limit is set through QoS with `GrpTRESMins` and `NoDecay` flag
+OR
+- balance is limited per user
+- user limit is set through QoS with `GrpTRESMins` and `NoDecay` flag
+- each user must have their seperate qos
 
-Following is an example setup
+Following is an example of the first setup:
 
 Creating account `tutorial` and QoS `test` with billing balance of 1000000
 ```
@@ -50,4 +54,3 @@ tutorial:
 	Remaining Balance:         991896.00 SU ( 99.19%)
 	Used:                        8104.00 SU
 ```
-
