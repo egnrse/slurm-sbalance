@@ -25,6 +25,9 @@ class Verbosity(IntEnum):
     VERBOSE = 4
     DEBUG = 5
 
+# value for when the allocation size is not set
+INF = float('inf')
+
 SACCT_COMMAND = 'sacct'
 SACCTMGR_COMMAND = 'sacctmgr'
 SSHARE_COMMAND = 'sshare'
@@ -134,7 +137,7 @@ def fetch_slurm_qos() -> pd.DataFrame:
     
     # formating
     qos['GrpTRESMins'] = qos['GrpTRESMins'].apply(lambda tres: {k:int(v) for k,v in (x.split('=') for x in tres.strip().split(','))} if not pd.isnull(tres) else tres)
-    qos['Allocation'] = qos['GrpTRESMins'].apply(lambda x: x['billing'] if not pd.isnull(x) else 'unlimited')
+    qos['Allocation'] = qos['GrpTRESMins'].apply(lambda x: x['billing'] if not pd.isnull(x) else INF)
     
     # remove non-accountable qos
     qos = qos.loc[qos['Flags'] == 'NoDecay']
@@ -315,11 +318,11 @@ def main() -> int:
         su_factor = 1
 
     result['Used'] = result['Used'].apply(lambda x: 0 if pd.isnull(x) else int(math.ceil(x)))
-    result['Used({})'.format(su_units)] = result['Used'].apply(lambda x: 0 if pd.isnull(x) else int(math.ceil(x)) * su_factor)
-    result['Allocation({})'.format(su_units)] = result['Allocation'].apply(lambda x: 0 if pd.isnull(x) else x * su_factor)
-    result['Remaining'] = result.apply(lambda r: (r['Allocation'] - r['Used']) if not type(r['Allocation']) is str else '' ,axis=1)
-    result['Remaining({})'.format(su_units)] = result['Remaining'].apply(lambda x: 0 if pd.isnull(x) else x * su_factor)
-    result['Remaining(%)'] = result.apply(lambda r: float(r['Remaining'])/r['Allocation']*100.0 if not type(r['Allocation']) is str else '' ,axis=1)
+    result['Used({})'.format(su_units)] = result['Used'].apply(lambda x: INF if pd.isnull(x) else int(math.ceil(x)) * su_factor)
+    result['Allocation({})'.format(su_units)] = result['Allocation'].apply(lambda x: INF if pd.isnull(x) else x * su_factor)
+    result['Remaining'] = result.apply(lambda r: (r['Allocation'] - r['Used']), axis=1)
+    result['Remaining({})'.format(su_units)] = result['Remaining'].apply(lambda x: INF if pd.isnull(x) else x * su_factor)
+    result['Remaining(%)'] = result.apply(lambda r: float(r['Remaining'])/r['Allocation']*100.0,axis=1)
     __verbose_print("result (calc SU):", level=Verbosity.DEBUG)
     __verbose_print(result, level=Verbosity.DEBUG)
 
@@ -327,7 +330,7 @@ def main() -> int:
     if args.detail:
         columns = ["Account", "User", "Description", "Allocation({})".format(su_units), "Used({})".format(su_units)]
         result['Allocation'] = pd.to_numeric(result['Allocation'], errors='coerce') # temp fix for stronger pandas typing
-        result['Used(%)'] = result.apply(lambda r: float(r['Used'])/r['Allocation']*100  if not type(r['Allocation']) is str else '' ,axis=1)
+        result['Used(%)'] = result.apply(lambda r: float(r['Used'])/r['Allocation']*100,axis=1)
     else:
         columns = [qos_assign, "Description", "Allocation({})".format(su_units), "Remaining({})".format(su_units), "Remaining(%)"]
 
