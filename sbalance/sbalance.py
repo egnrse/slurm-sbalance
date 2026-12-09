@@ -28,6 +28,10 @@ class Verbosity(IntEnum):
 # value for when the allocation size is not set
 INF = float('inf')
 
+# filter users when no valid qos exists
+VALID_USER_LENGTH = 3       # minimum user length
+EXCLUDED_USERS = ["root"]   # these users are always excluded
+
 SACCT_COMMAND = 'sacct'
 SACCTMGR_COMMAND = 'sacctmgr'
 SSHARE_COMMAND = 'sshare'
@@ -283,7 +287,7 @@ def main() -> int:
         usage = pd.concat([usage, pd.DataFrame([{'ElapsedRaw': 0, 'User': current_user, 'Account': current_user, 'AllocTRES': None}])], ignore_index=True)
 
     grouped_usage = compute_usage(usage, conf.qos_assign, args.detail)
-        
+
     qos = qos.rename(columns={'Name': conf.qos_assign})
 
     # merge qos and usage
@@ -299,7 +303,11 @@ def main() -> int:
     filtered = result.loc[result[conf.qos_assign].isin(valid_qos)]
     if conf.qos_assign == "User" and "User" in result.columns:
         # show user usage even if qos does not exist
-        filtered_user = result.loc[result["User"] == current_user]
+        if args.show_all and args.detail:
+            filtered_user1 = result.loc[result["User"].astype(str).str.len() >= VALID_USER_LENGTH]
+            filtered_user = filtered_user1.loc[~filtered_user1["User"].astype(str).isin(EXCLUDED_USERS)]
+        else:
+            filtered_user = result.loc[result["User"] == current_user]
         result = pd.concat([filtered, filtered_user]).drop_duplicates()
     else:
         result = filtered
