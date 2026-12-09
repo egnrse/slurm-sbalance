@@ -27,6 +27,8 @@ class Verbosity(IntEnum):
 
 # value for when the allocation size is not set
 INF = float('inf')
+# value for empty description
+DEFAULT_DESCRIPTION = ""
 
 # filter users when no valid qos exists
 VALID_USER_LENGTH = 3       # minimum user length
@@ -335,6 +337,8 @@ def main() -> int:
     __verbose_print(result, level=Verbosity.DEBUG)
 
     # prepare results
+    description_field = "Description"
+    result[description_field] = result[description_field].fillna(DEFAULT_DESCRIPTION)
     if args.detail:
         columns = ["Account", "User", "Description", "Allocation({})".format(su_units), "Used({})".format(su_units)]
         result['Allocation'] = pd.to_numeric(result['Allocation'], errors='coerce') # temp fix for stronger pandas typing
