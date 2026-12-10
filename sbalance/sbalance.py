@@ -87,19 +87,18 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog='sbalance', description='Query slurm account balance.')
 
     parser.add_argument('-d','--detail', action='store_true', help="display SU usage per users")
-    parser.add_argument('-u', '--user', action='store', help="show specific user")
+    parser.add_argument('-u', '--user', action='store', help="show a specific user")
     parser.add_argument('-a', '--all', dest="show_all", action='store_true', help="show all users/accounts")
     parser.add_argument('-S', '--start', action='store', help="starting date")
     parser.add_argument('-o', '--output', action='store', help="output file")
     parser.add_argument('--config', action='store', help="config file (yaml)")
     
-    format_parser = parser.add_argument_group('format', 'output format')
-    format_parser.add_argument('--format', action='store', dest='format', help="output format. Valid options: table, csv, json. Default: table", default='table')
+    format_parser = parser.add_argument_group('format', 'Change the output formating.')
+    format_parser.add_argument('-t', '--table', action='store_const', dest='format', const='table', help="print output as table (default)")
     format_parser.add_argument('-c', '--csv', action='store_const', dest='format', const='csv', help="print output as csv")
-    format_parser.add_argument('-t', '--table', action='store_const', dest='format', const='table', help="print output as table")
     format_parser.add_argument('-j', '--json', action='store_const', dest='format', const='json', help="print output as json")
-    format_parser.add_argument('-k', action='store_const', dest='unit', default='', const='k', help="show output in kSU (1,000 SU)")
-    format_parser.add_argument('-m', action='store_const', dest='unit', const='M', help="show output in MSU (1,000,000 SU)")
+    format_parser.add_argument('-k', action='store_const', dest='unit', const='k', help="show using kSU (1,000 SU)")
+    format_parser.add_argument('-m', action='store_const', dest='unit', const='M', help="show using MSU (1,000,000 SU)")
     
     parser.add_argument('-v', '--verbose', action='count', default=0, help="verbose mode (multiple -v's increase verbosity)")
 
@@ -354,14 +353,15 @@ def main() -> int:
     result = result[columns]
 
     # show/print results
-    if out_format == 'table':
+    __verbose_print(f"format: '{out_format}'", level=Verbosity.VERBOSE)
+    if out_format == None or out_format == 'table':
         render_table(result, output)
     elif out_format == 'csv':
         render_csv(result, output)
     elif out_format == 'json':
         render_json(result, output)
     else:
-        assert False, "invalid 'format', you should not be here"
+        assert False, f"invalid 'format': '{out_format}', you should not be here"
         pass
 
     return 0
