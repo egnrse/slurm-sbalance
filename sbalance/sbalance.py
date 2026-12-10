@@ -161,7 +161,7 @@ def fetch_slurm_user_qos(cmd_args: Sequence[str]) -> List[str]:
     assoc_cmd += cmd_args
     assoc_output_raw = run_cmd(assoc_cmd)
     assoc = pd.read_csv(StringIO(assoc_output_raw), sep="|", dtype=SACCTMGR_ASSOC_DTYPES)
-    user_qos = assoc.loc[assoc['User'].notnull(), 'QOS'].dropna().str.split(',').explode().str.strip().unique().tolist()
+    user_qos: List[str] = assoc.loc[assoc['User'].notnull(), 'QOS'].dropna().str.split(',').explode().str.strip().unique().tolist()
     __verbose_print("user_qos: "+str(len(user_qos)), level=Verbosity.DETAIL2)
     __verbose_print(user_qos, level=Verbosity.DEBUG)
     return user_qos
