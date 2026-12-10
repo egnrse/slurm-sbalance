@@ -306,8 +306,12 @@ def main() -> int:
     if conf.qos_assign == "User" and "User" in result.columns:
         # show user usage even if qos does not exist
         if args.show_all and args.detail:
+            # always show the current user
+            excluded = EXCLUDED_USERS.copy()
+            if current_user in excluded:
+                excluded.remove(current_user)
             filtered_user1 = result.loc[result["User"].astype(str).str.len() >= VALID_USER_LENGTH]
-            filtered_user = filtered_user1.loc[~filtered_user1["User"].astype(str).isin(EXCLUDED_USERS)]
+            filtered_user = filtered_user1.loc[~filtered_user1["User"].astype(str).isin(excluded)]
         else:
             filtered_user = result.loc[result["User"] == current_user]
         result = pd.concat([filtered, filtered_user]).drop_duplicates()
