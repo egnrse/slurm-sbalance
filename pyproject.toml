@@ -43,6 +43,14 @@ dev = [
 	"pytest","pytest-mypy",
 ]
 
+# unit test
+[tool.pytest.ini_options]
+addopts = "-ra -q"
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test_*"]
+python_functions = ["test_*"]
+
 # type checking
 [tool.mypy]
 files = ["sbalance"]
