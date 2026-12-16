@@ -19,11 +19,12 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 __version__ = version("slurm-sbalance")
 
 class Verbosity(IntEnum):
-    INFO = 1
-    DETAIL = 2
-    DETAIL2 = 3
-    VERBOSE = 4
-    DEBUG = 5
+    QUIET = -1
+    WARN = 0
+    DETAIL = 1
+    VERBOSE = 2
+    DEBUG = 3
+DEFAULT_VERBOSITY = Verbosity.WARN
 
 # value for when the allocation size is not set
 INF = float('inf')
@@ -100,7 +101,8 @@ def parse_args() -> argparse.Namespace:
     format_parser.add_argument('-k', action='store_const', dest='unit', const='k', help="show using kSU (1,000 SU)")
     format_parser.add_argument('-m', action='store_const', dest='unit', const='M', help="show using MSU (1,000,000 SU)")
     
-    parser.add_argument('-v', '--verbose', action='count', default=0, help="verbose mode (multiple -v's increase verbosity)")
+    parser.add_argument('-v', '--verbose', action='count', default=DEFAULT_VERBOSITY, help="verbose mode (multiple -v's increase verbosity)")
+    parser.add_argument('-q', '--quiet', action='store_const', dest='verbose', const=-1, help="quiet output")
 
     version_string = "sbalance " + __version__ + " (with " + slurm_version.strip() + ")"
     parser.add_argument(
@@ -111,11 +113,15 @@ def parse_args() -> argparse.Namespace:
 # verbose printing (logging)
 def setup_verbose_print(verbose: Verbosity) -> None:
     global __verbose_print
-    if verbose:
-        def verbose_print(msg: Any, level: Verbosity) -> None:
-            if level <= verbose:
-                pprint(msg)
-    __verbose_print = verbose_print if verbose else _quiet_print
+    if not verbose:
+        verbose = DEFAULT_VERBOSITY
+    def verbose_print(msg: Any, level: Verbosity) -> None:
+        if level <= verbose:
+            pprint(msg)
+    if verbose == Verbosity.QUIET:
+        __verbose_print = _quiet_print
+    else:
+        __verbose_print = verbose_print
 
 # subprocess helper (returns stdout)
 def run_cmd(cmd: Sequence[str]) -> str:
@@ -146,7 +152,7 @@ def fetch_slurm_qos() -> pd.DataFrame:
     
     # remove non-accountable qos
     qos = qos.loc[qos['Flags'] == 'NoDecay']
-    __verbose_print("qos: "+str(len(qos)), level=Verbosity.DETAIL2)
+    __verbose_print("qos: "+str(len(qos)), level=Verbosity.DETAIL)
     __verbose_print(qos, level=Verbosity.DEBUG)
     return qos
 
@@ -162,7 +168,7 @@ def fetch_slurm_user_qos(cmd_args: Sequence[str]) -> List[str]:
     assoc_output_raw = run_cmd(assoc_cmd)
     assoc = pd.read_csv(StringIO(assoc_output_raw), sep="|", dtype=SACCTMGR_ASSOC_DTYPES)
     user_qos: List[str] = assoc.loc[assoc['User'].notnull(), 'QOS'].dropna().str.split(',').explode().str.strip().unique().tolist()
-    __verbose_print("user_qos: "+str(len(user_qos)), level=Verbosity.DETAIL2)
+    __verbose_print("user_qos: "+str(len(user_qos)), level=Verbosity.DETAIL)
     __verbose_print(user_qos, level=Verbosity.DEBUG)
     return user_qos
 
@@ -176,7 +182,7 @@ def fetch_slurm_usage(start_date: str, cmd_args: Sequence[str]) -> pd.DataFrame:
     usage_cmd += cmd_args
     usage_output_raw = run_cmd(usage_cmd)
     usage = pd.read_csv(StringIO(usage_output_raw), sep='|', dtype=SACCT_USAGE_DTYPES)
-    __verbose_print("usage: ("+str(len(usage))+" entries)", level=Verbosity.DETAIL2)
+    __verbose_print("usage: ("+str(len(usage))+" entries)", level=Verbosity.DETAIL)
     #__verbose_print(usage_output_raw, level=Verbosity.DEBUG)
     __verbose_print(usage, level=Verbosity.DEBUG)
     return usage
@@ -194,7 +200,7 @@ def compute_usage(usage: pd.DataFrame, qos_assign:str, detail:bool=False) -> pd.
         grouped_usage = usage.groupby(['Account', 'User'], as_index=False).agg({'Billing':'sum'})
     else:
         grouped_usage = usage.groupby([qos_assign], as_index=False).agg({'Billing':'sum'})
-    __verbose_print("grouped usage: ("+str(len(grouped_usage))+" entries)", level=Verbosity.DETAIL2)
+    __verbose_print("grouped usage: ("+str(len(grouped_usage))+" entries)", level=Verbosity.DETAIL)
     __verbose_print(grouped_usage, level=Verbosity.DEBUG)
     return grouped_usage
 
@@ -243,7 +249,7 @@ def main() -> int:
 
     setup_verbose_print(args.verbose)
     __verbose_print(args, level=Verbosity.VERBOSE)
-    if args.verbose > 5:
+    if args.verbose > Verbosity.DEBUG:
         # dont truncate pd tables
         pd.set_option('display.max_rows', None)
 
@@ -271,7 +277,7 @@ def main() -> int:
     qos = fetch_slurm_qos()
     valid_qos = fetch_slurm_user_qos(user_qos_args)
     if len(valid_qos) <= 0:
-        __verbose_print("No valid QOS for user. Exiting with empty result.", level=Verbosity.INFO)
+        __verbose_print("No valid QOS for user. Exiting with empty result.", level=Verbosity.WARN)
     usage = pd.DataFrame()
     if show_user_only:
         # count all qos if there are multiple valid_qos for this user
@@ -284,7 +290,7 @@ def main() -> int:
         usage = fetch_slurm_usage(start_date, usage_args)
     # if there is no usage data, add a dataframe record for each account with 0 usage
     if usage.empty:
-        __verbose_print("No usage entry found.", level=Verbosity.INFO)
+        __verbose_print("No usage entry found.", level=Verbosity.WARN)
         usage = pd.concat([usage, pd.DataFrame([{'ElapsedRaw': 0, 'User': current_user, 'Account': current_user, 'AllocTRES': None}])], ignore_index=True)
 
     grouped_usage = compute_usage(usage, conf.qos_assign, args.detail)
