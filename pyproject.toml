@@ -4,14 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "slurm-sbalance"
-version = "0.1.19"
+version = "0.2.0"
 description = "Slurm utility for checking account balance"
 readme = { file = "README.md", content-type = "text/markdown" }
 authors = [
 	{ name = "Putt Sakdhnagool", email = "putt.sakdhnagool@nectec.or.th" },
 	{ name = "Elia Nitsche", email = "elia.nitsche@tuwien.ac.at" }
 ]
-requires-python = ">=3.5"
+requires-python = ">=3.6"
 dependencies = [
 	"pandas>=1.0",
 	"pyyaml",
@@ -28,8 +28,8 @@ license = "MIT"
 license-files = ["LICEN[CS]E*"]
 
 [project.urls]
-Homepage = "https://hellogitty.par.tuwien.ac.at/sysadmin/sbalance"
-Repository = "https://hellogitty.par.tuwien.ac.at/sysadmin/sbalance"
+Homepage = "https://hellogitty.par.tuwien.ac.at/sysadmin/slurm-sbalance"
+Repository = "https://hellogitty.par.tuwien.ac.at/sysadmin/slurm-sbalance"
 Upstream = "https://github.com/puttsk/slurm-sbalance"
 
 [project.scripts]
